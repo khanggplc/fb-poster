@@ -1,0 +1,7 @@
+{
+  "min_delay_seconds": 120,
+  "max_delay_seconds": 240,
+  "dry_run": true,
+  "use_installed_chrome": true,
+  "max_groups_per_run": 10
+}

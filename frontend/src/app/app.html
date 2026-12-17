@@ -1,0 +1,407 @@
+<div class="min-h-screen bg-slate-950 text-slate-100">
+  <!-- Header -->
+  <header class="border-b border-slate-800 bg-slate-900/80 backdrop-blur">
+    <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-6 py-4">
+      <div>
+        <h1 class="text-xl font-bold tracking-tight text-white">FB Group Poster</h1>
+        <p class="text-xs text-slate-400">Đăng tin phòng trọ tự động • Angular + Python + PostgreSQL</p>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-3">
+        <span
+          class="inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-medium"
+          [class]="backendOnline() ? 'bg-emerald-500/15 text-emerald-300' : 'bg-rose-500/15 text-rose-300'"
+        >
+          <span class="h-2 w-2 rounded-full" [class]="backendOnline() ? 'bg-emerald-400' : 'bg-rose-400'"></span>
+          {{ backendOnline() ? 'Backend Online' : 'Backend Offline (port 8000)' }}
+        </span>
+
+        <button
+          type="button"
+          (click)="startLogin()"
+          [disabled]="status().status !== 'idle'"
+          class="rounded-lg border border-slate-700 bg-slate-800 px-3.5 py-2 text-xs font-medium text-slate-200 hover:bg-slate-700 disabled:opacity-50"
+        >
+          {{ status().profile_exists ? 'Kiểm tra / Đăng nhập lại FB' : 'Đăng nhập Facebook' }}
+        </button>
+
+        @if (status().status === 'idle') {
+          <button
+            type="button"
+            (click)="startRun()"
+            class="rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-500"
+          >
+            {{ settings().dry_run ? 'Chạy thử (Dry Run)' : 'Bắt đầu đăng bài' }}
+          </button>
+        } @else {
+          <button
+            type="button"
+            (click)="stopRun()"
+            class="rounded-lg bg-rose-600 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-500"
+          >
+            Dừng ngay
+          </button>
+        }
+      </div>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <nav class="mx-auto flex max-w-6xl gap-1 px-6">
+      <button
+        type="button"
+        (click)="activeTab.set('dashboard')"
+        class="border-b-2 px-4 py-2.5 text-sm font-medium transition"
+        [class]="activeTab() === 'dashboard' ? 'border-blue-500 text-blue-400' : 'border-transparent text-slate-400 hover:text-slate-200'"
+      >
+        Điều khiển & Log
+      </button>
+      <button
+        type="button"
+        (click)="activeTab.set('groups')"
+        class="border-b-2 px-4 py-2.5 text-sm font-medium transition"
+        [class]="activeTab() === 'groups' ? 'border-blue-500 text-blue-400' : 'border-transparent text-slate-400 hover:text-slate-200'"
+      >
+        Nhóm ({{ groups().length }})
+      </button>
+      <button
+        type="button"
+        (click)="activeTab.set('posts')"
+        class="border-b-2 px-4 py-2.5 text-sm font-medium transition"
+        [class]="activeTab() === 'posts' ? 'border-blue-500 text-blue-400' : 'border-transparent text-slate-400 hover:text-slate-200'"
+      >
+        Mẫu bài viết ({{ posts().length }})
+      </button>
+      <button
+        type="button"
+        (click)="activeTab.set('images')"
+        class="border-b-2 px-4 py-2.5 text-sm font-medium transition"
+        [class]="activeTab() === 'images' ? 'border-blue-500 text-blue-400' : 'border-transparent text-slate-400 hover:text-slate-200'"
+      >
+        Hình ảnh ({{ images().length }})
+      </button>
+      <button
+        type="button"
+        (click)="activeTab.set('settings'); loadHistory()"
+        class="border-b-2 px-4 py-2.5 text-sm font-medium transition"
+        [class]="activeTab() === 'settings' ? 'border-blue-500 text-blue-400' : 'border-transparent text-slate-400 hover:text-slate-200'"
+      >
+        Cấu hình & Lịch sử
+      </button>
+    </nav>
+  </header>
+
+  <main class="mx-auto max-w-6xl p-6">
+    @if (notice()) {
+      <div class="mb-4 rounded-lg border border-blue-500/30 bg-blue-500/10 px-4 py-2.5 text-sm text-blue-200">
+        {{ notice() }}
+      </div>
+    }
+
+    <!-- TAB 1: DASHBOARD -->
+    @if (activeTab() === 'dashboard') {
+      <div class="grid gap-4 md:grid-cols-3">
+        <div class="rounded-xl border border-slate-800 bg-slate-900 p-4">
+          <div class="text-xs text-slate-400">Trạng thái</div>
+          <div class="mt-1 text-lg font-semibold capitalize text-white">{{ status().status }}</div>
+        </div>
+        <div class="rounded-xl border border-slate-800 bg-slate-900 p-4">
+          <div class="text-xs text-slate-400">Tiến độ</div>
+          <div class="mt-1 text-lg font-semibold text-white">{{ status().progress }}</div>
+        </div>
+        <div class="rounded-xl border border-slate-800 bg-slate-900 p-4">
+          <div class="text-xs text-slate-400">Chế độ hiện tại</div>
+          <div class="mt-1 text-lg font-semibold" [class]="settings().dry_run ? 'text-amber-400' : 'text-emerald-400'">
+            {{ settings().dry_run ? 'Chạy thử (Dry Run)' : 'Đăng thật' }}
+          </div>
+        </div>
+      </div>
+
+      <div class="mt-6 rounded-xl border border-slate-800 bg-slate-900 p-4">
+        <div class="mb-3 flex items-center justify-between">
+          <h2 class="text-sm font-semibold text-slate-200">Nhật ký chạy trực tiếp</h2>
+          @if (status().current_group) {
+            <span class="truncate text-xs text-blue-400">{{ status().current_group }}</span>
+          }
+        </div>
+        <div class="h-96 overflow-y-auto rounded-lg bg-slate-950 p-4 font-mono text-xs leading-relaxed text-slate-300">
+          @if (status().logs.length === 0) {
+            <div class="text-slate-500">Chưa có log nào. Nhấn "Đăng nhập Facebook" lần đầu hoặc "Chạy thử" để bắt đầu.</div>
+          }
+          @for (line of status().logs; track $index) {
+            <div>{{ line }}</div>
+          }
+        </div>
+      </div>
+    }
+
+    <!-- TAB 2: GROUPS -->
+    @if (activeTab() === 'groups') {
+      <div class="rounded-xl border border-slate-800 bg-slate-900 p-5">
+        <h2 class="mb-4 text-base font-semibold">Thêm nhóm Facebook</h2>
+        <div class="grid gap-3 md:grid-cols-3">
+          <input
+            type="text"
+            [(ngModel)]="newGroupName"
+            placeholder="Tên gợi nhớ (vd: Trọ Bình Thạnh)"
+            class="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-blue-500 focus:outline-none"
+          />
+          <input
+            type="text"
+            [(ngModel)]="newGroupUrl"
+            placeholder="https://www.facebook.com/groups/..."
+            class="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-blue-500 focus:outline-none"
+          />
+          <button
+            type="button"
+            (click)="addGroup()"
+            class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-500"
+          >
+            + Thêm nhóm
+          </button>
+        </div>
+
+        <div class="mt-6 divide-y divide-slate-800">
+          @for (g of groups(); track g.id) {
+            <div class="flex flex-wrap items-center justify-between gap-3 py-3">
+              <div class="min-w-0 flex-1">
+                <div class="font-medium text-white">{{ g.name || 'Chưa đặt tên' }}</div>
+                <div class="truncate text-xs text-slate-400">{{ g.url }}</div>
+              </div>
+              <div class="flex items-center gap-2">
+                <button
+                  type="button"
+                  (click)="toggleGroup(g)"
+                  class="rounded-md px-3 py-1 text-xs font-medium"
+                  [class]="g.enabled ? 'bg-emerald-500/20 text-emerald-300' : 'bg-slate-800 text-slate-400'"
+                >
+                  {{ g.enabled ? 'Đang bật' : 'Đã tắt' }}
+                </button>
+                <button
+                  type="button"
+                  (click)="deleteGroup(g.id)"
+                  class="rounded-md bg-rose-500/15 px-3 py-1 text-xs text-rose-300 hover:bg-rose-500/25"
+                >
+                  Xóa
+                </button>
+              </div>
+            </div>
+          } @empty {
+            <p class="py-6 text-center text-sm text-slate-500">Chưa có nhóm nào.</p>
+          }
+        </div>
+      </div>
+    }
+
+    <!-- TAB 3: POSTS -->
+    @if (activeTab() === 'posts') {
+      <div class="grid gap-6 lg:grid-cols-2">
+        <div class="rounded-xl border border-slate-800 bg-slate-900 p-5">
+          <h2 class="mb-4 text-base font-semibold">
+            {{ editingPostId !== null ? 'Chỉnh sửa mẫu bài' : 'Thêm mẫu bài viết mới' }}
+          </h2>
+          <div class="space-y-3">
+            <input
+              type="text"
+              [(ngModel)]="postTitle"
+              placeholder="Tên mẫu (vd: Mẫu phòng ban công)"
+              class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-blue-500 focus:outline-none"
+            />
+            <textarea
+              [(ngModel)]="postContent"
+              rows="8"
+              placeholder="Nội dung bài viết cho thuê phòng trọ..."
+              class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-blue-500 focus:outline-none"
+            ></textarea>
+            <div class="flex gap-2">
+              <button
+                type="button"
+                (click)="savePost()"
+                class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-500"
+              >
+                {{ editingPostId !== null ? 'Lưu cập nhật' : '+ Lưu mẫu bài' }}
+              </button>
+              @if (editingPostId !== null) {
+                <button
+                  type="button"
+                  (click)="resetPostForm()"
+                  class="rounded-lg bg-slate-800 px-4 py-2 text-sm text-slate-300 hover:bg-slate-700"
+                >
+                  Hủy
+                </button>
+              }
+            </div>
+          </div>
+        </div>
+
+        <div class="space-y-3">
+          @for (p of posts(); track p.id) {
+            <div class="rounded-xl border border-slate-800 bg-slate-900 p-4">
+              <div class="flex items-center justify-between gap-2">
+                <h3 class="font-semibold text-white">{{ p.title }}</h3>
+                <div class="flex items-center gap-2">
+                  <button
+                    type="button"
+                    (click)="togglePost(p)"
+                    class="rounded px-2.5 py-1 text-xs"
+                    [class]="p.enabled ? 'bg-emerald-500/20 text-emerald-300' : 'bg-slate-800 text-slate-400'"
+                  >
+                    {{ p.enabled ? 'Bật' : 'Tắt' }}
+                  </button>
+                  <button
+                    type="button"
+                    (click)="editPost(p)"
+                    class="rounded bg-slate-800 px-2.5 py-1 text-xs text-slate-200 hover:bg-slate-700"
+                  >
+                    Sửa
+                  </button>
+                  <button
+                    type="button"
+                    (click)="deletePost(p.id)"
+                    class="rounded bg-rose-500/15 px-2.5 py-1 text-xs text-rose-300 hover:bg-rose-500/25"
+                  >
+                    Xóa
+                  </button>
+                </div>
+              </div>
+              <pre class="mt-2 whitespace-pre-wrap font-sans text-xs text-slate-300">{{ p.content }}</pre>
+            </div>
+          }
+        </div>
+      </div>
+    }
+
+    <!-- TAB 4: IMAGES -->
+    @if (activeTab() === 'images') {
+      <div class="rounded-xl border border-slate-800 bg-slate-900 p-5">
+        <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base font-semibold">Ảnh phòng trọ đính kèm</h2>
+            <p class="text-xs text-slate-400">Hỗ trợ .jpg, .jpeg, .png, .webp</p>
+          </div>
+          <label class="cursor-pointer rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-500">
+            + Chọn ảnh tải lên
+            <input type="file" multiple accept=".jpg,.jpeg,.png,.webp" (change)="onFilesSelected($event)" class="hidden" />
+          </label>
+        </div>
+
+        <div class="grid gap-4 sm:grid-cols-2 md:grid-cols-4">
+          @for (img of images(); track img.name) {
+            <div class="overflow-hidden rounded-lg border border-slate-800 bg-slate-950">
+              <img [src]="img.url" [alt]="img.name" class="h-40 w-full object-cover" />
+              <div class="flex items-center justify-between gap-2 p-2.5">
+                <span class="truncate text-xs text-slate-300">{{ img.name }}</span>
+                <button
+                  type="button"
+                  (click)="deleteImage(img.name)"
+                  class="text-xs text-rose-400 hover:text-rose-300"
+                >
+                  Xóa
+                </button>
+              </div>
+            </div>
+          } @empty {
+            <div class="col-span-full py-8 text-center text-sm text-slate-500">Chưa có ảnh nào trong thư mục images/.</div>
+          }
+        </div>
+      </div>
+    }
+
+    <!-- TAB 5: SETTINGS & HISTORY -->
+    @if (activeTab() === 'settings') {
+      <div class="grid gap-6 lg:grid-cols-3">
+        <div class="rounded-xl border border-slate-800 bg-slate-900 p-5">
+          <h2 class="mb-4 text-base font-semibold">Cấu hình chạy</h2>
+          <div class="space-y-3 text-sm">
+            <div>
+              <label class="mb-1 block text-xs text-slate-400">Nghỉ tối thiểu giữa các nhóm (giây)</label>
+              <input
+                type="number"
+                [(ngModel)]="settings().min_delay_seconds"
+                class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white"
+              />
+            </div>
+            <div>
+              <label class="mb-1 block text-xs text-slate-400">Nghỉ tối đa giữa các nhóm (giây)</label>
+              <input
+                type="number"
+                [(ngModel)]="settings().max_delay_seconds"
+                class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white"
+              />
+            </div>
+            <div>
+              <label class="mb-1 block text-xs text-slate-400">Số nhóm tối đa mỗi lần chạy</label>
+              <input
+                type="number"
+                [(ngModel)]="settings().max_groups_per_run"
+                class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white"
+              />
+            </div>
+            <label class="flex items-center gap-2 pt-1">
+              <input type="checkbox" [(ngModel)]="settings().dry_run" class="h-4 w-4 accent-blue-600" />
+              <span>Chế độ chạy thử (không bấm nút Đăng)</span>
+            </label>
+            <label class="flex items-center gap-2">
+              <input type="checkbox" [(ngModel)]="settings().use_installed_chrome" class="h-4 w-4 accent-blue-600" />
+              <span>Dùng Google Chrome cài sẵn trên máy</span>
+            </label>
+            <button
+              type="button"
+              (click)="saveSettings()"
+              class="mt-2 w-full rounded-lg bg-blue-600 py-2 font-medium text-white hover:bg-blue-500"
+            >
+              Lưu cấu hình
+            </button>
+          </div>
+        </div>
+
+        <div class="rounded-xl border border-slate-800 bg-slate-900 p-5 lg:col-span-2">
+          <div class="mb-4 flex items-center justify-between">
+            <h2 class="text-base font-semibold">Lịch sử đăng bài</h2>
+            <button type="button" (click)="loadHistory()" class="text-xs text-blue-400 hover:underline">Làm mới</button>
+          </div>
+          <div class="max-h-96 overflow-y-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="border-b border-slate-800 text-slate-400">
+                <tr>
+                  <th class="py-2 pr-3">Thời gian</th>
+                  <th class="py-2 pr-3">Nhóm</th>
+                  <th class="py-2 pr-3">Mẫu</th>
+                  <th class="py-2 pr-3">Trạng thái</th>
+                  <th class="py-2">Ghi chú</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-800/70">
+                @for (h of history(); track h.id) {
+                  <tr>
+                    <td class="py-2 pr-3 text-slate-400">{{ h.created_at }}</td>
+                    <td class="max-w-[180px] truncate py-2 pr-3 text-slate-200">{{ h.group_url }}</td>
+                    <td class="py-2 pr-3 text-slate-300">{{ h.post_title }}</td>
+                    <td class="py-2 pr-3">
+                      <span
+                        class="rounded px-2 py-0.5 font-medium"
+                        [class]="
+                          h.status === 'success'
+                            ? 'bg-emerald-500/20 text-emerald-300'
+                            : h.status === 'dry_run'
+                              ? 'bg-amber-500/20 text-amber-300'
+                              : 'bg-rose-500/20 text-rose-300'
+                        "
+                      >
+                        {{ h.status }}
+                      </span>
+                    </td>
+                    <td class="py-2 text-slate-400">{{ h.message }}</td>
+                  </tr>
+                } @empty {
+                  <tr>
+                    <td colspan="5" class="py-8 text-center text-slate-500">Chưa có lịch sử nào.</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    }
+  </main>
+</div>

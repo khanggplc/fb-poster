@@ -1,0 +1,5 @@
+# Dán danh sách link nhóm Facebook vào đây (mỗi dòng 1 link)
+# Các dòng bắt đầu bằng dấu # sẽ được bỏ qua.
+# Ví dụ:
+# https://www.facebook.com/groups/tennhom1
+# https://www.facebook.com/groups/123456789012345
